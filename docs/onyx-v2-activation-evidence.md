@@ -67,3 +67,28 @@ The public read-only V2 preview was deployed from branch v2-readonly-preview at 
 ## 2026-12-11: alternative RPC verified
 
 Cumulo publishes https://gno.rpc.testnet.cumulo.me for Onyx-1 (https://www.cumulo.pro/services/gnoland_testnet/conect). This is community-operated infrastructure, not an official Gno endpoint. From PAPY-T the full reconciliation passed at height 1779860, including three exact package activation heights, all five historical transaction anchors, the paid receipt, original manager with no pending nomination, Blue 4 GNOT, Red 5 GNOT, and signer balances of 252.4484, 10 and 10 GNOT. The gnokey executable also successfully queried the account and live treasury package via this endpoint. Both official endpoints timed out. Use Cumulo as a reviewed CLI testing alternative, with fresh state verification before each ambiguous retry. No wallet keys or passphrases are sent to an RPC; signed transactions are public. Do not treat a single provider as independent consensus verification. No new signed governance transaction has been committed yet; the read-only preview and production manifests remain unchanged pending tests.
+
+## 2026-12-11: public CLI acceptance results
+
+Cumulo RPC enabled the following successful public V2 signed tests. Transaction hashes were independently checked through PAPY-T against the same public RPC provider.
+
+| Action | Block | Transaction hash (base64) |
+|---|---:|---|
+| Propose manager | 1779898 | haP9Bm0mTXng4RCemNIY/k+jGvE9mX5dvYw7j7pHkcI= |
+| Accept manager | 1779928 | VVwKCz/MNnGMNT8XBYhGHgBq8l7tilTiVSf0JnfdsW0= |
+| Set threshold | 1780172 | F1kVrM+2dfrCjHKou9itk8VYVYn/CkuCGr5cCjVpNoQ= |
+| Unfreeze | 1780177 | LDVyX5Qn9MOqhKUNZiYYgZNmEfrdUM2B6GlTcV460ks= |
+| Approve invoice 2 | 1780327 | Fc+pHfGYQNj5wXkzkhjgtMldhJM39N1LZztAnj/OxQU= |
+| Pay invoice 2 | 1780351 | QOuy5okLecoJe0eGzDmHfPipCJQoZ4wJwK7Jj2UXSeY= |
+| Create room 3 | 1780379 | mVjyFwbHPnRx8YcE/dIOxtgzCqXA0ZaGhAhTHi3E31c= |
+| Fund room 3 | 1780385 | 8GJLV/ydWXXwcKaVxjFYfCll/jUAGifNnOlGcYMgZ5I= |
+| Manager closure consent | 1780433 | bRDRyMAhnkN4EQssHqPiLJGIkM6+dmR6OF8zVzSpUvI= |
+| Close room 3 | 1780438 | bncaN6zVnn1QLRHwWnezXfF14pzylcgwSvt9YJBM0Bo= |
+
+Invoice 2 was verified open before settlement and paid afterward. Separate vendor wallet increased from 9.2357 to 9.7357 GNOT, Blue decreased 4 to 3.5 GNOT, Red remained 5 GNOT. Payment cost 0.5839 test GNOT including storage, paid separately by the manager. This is testnet economics, not a mainnet fee forecast. Closure request height 1780414 was observed in committed lifecycle state; manager consent and closure at 1780433/1780438 were within the 100-block notice. The closed room returned 1 GNOT tracked, zero untracked, to the owner. Final native balances were Blue 3.5, Red 5, closed room 0 GNOT.
+
+User-operated public simulations rejected frozen-room payment, former-manager payment, unapproved payment, vendor approval, premature closure, invoice replay, reused funding key, funding a closed room, reactivation of a closed room, mixed valid/closed funding batch and duplicate vendor reference. They had height zero and no transaction hash: do not describe them as committed failed transactions. Final read-only checks confirmed exactly two invoices, no operation recorded for onyx-v2-batch-rollback-0001, no invoice recorded for onyx-v2-duplicate-invoice-0001, and all three balances unchanged. A network timeout before account lookup was separately resolved; it was not a contract result.
+
+The tested three wallets were controlled by the same operator, not three independent people. Additional optional cases from the broader release protocol (wrong nominee acceptance, post-closure payment, ownership transfer, untracked funds sweep) are not certified on public Onyx by these results. Actual Adena signing, wallet recovery, external operator/developer trials, independent security review and production activation remain open.
+
+Cumulo returned HTTP 200 with Access-Control-Allow-Origin: * for browser reads and HTTP 204 for POST preflight from the preview origin. CORS headers alone are not proof of actual extension signing. The endpoint is community operated and intermittently times out.

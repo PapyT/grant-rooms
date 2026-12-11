@@ -9,9 +9,9 @@ await cp(path.join(root,'docs'),out,{recursive:true,force:true})
 const namespace='g1zdu6egnzcx2dcqazmhu24ktycj73yh23fsgjx7'
 const config={
  version:'onyx-v2-preview',chainId:'onyx-1',
- rpc:'https://rpc.latest.testnets.gno.land:443',
- rpcFallbacks:['https://rpc.onyx.testnets.gno.land:443'],
- minimumHeight:'1766192',requireLivePackages:true,
+ rpc:'https://gno.rpc.testnet.cumulo.me',
+ rpcFallbacks:['https://rpc.onyx.testnets.gno.land:443','https://rpc.latest.testnets.gno.land:443'],
+ minimumHeight:'1780438',requireLivePackages:true,
  realm:'gno.land/r/'+namespace+'/grantrooms',
  vendor:'gno.land/r/'+namespace+'/grantvendor',
  ledgerWeb:'https://onyx.testnets.gno.land/r/'+namespace+'/grantviews',
