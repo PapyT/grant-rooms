@@ -56,3 +56,10 @@ First verify chain onyx-1, a synchronized current height at least 1766192, live 
 1:45-2:15: show receipt and transfer evidence; explain native sub-realms and cross-realm settlement.
 2:15-2:45: show responsive workspace, batch setup and governance UI; label local or historical proof accurately.
 2:45-3:00: explain constraints and next steps (independent users, external receipt consumer, verified public wallet and network reliability).
+
+
+## Operator reconciliation command
+
+Run node scripts/reconcile-onyx-v2.mjs from the repository on PAPY-T before any further public transactions. It checks both approved RPC endpoints in parallel, confirms the chain, freshness and minimum height, verifies three historical package activation records and five known transaction hashes, reads the paid invoice and receipt, room balances, current manager, pending nominee and freeze state, and queries all three signer balances. The process exits nonzero when neither endpoint passes. A timestamped report is saved under .tools/onyx-v2-evidence (ignored by Git). It is strictly read-only. Inspect the reported current state before choosing the next signed action; a passing report is not authorization to resubmit an ambiguous transaction. Mock tests cover stale, foreign, missing-package, wrong-transaction, inconsistent-receipt and regressing-node cases. Live positive verification remains pending until the RPC is reachable.
+
+The public read-only V2 preview was deployed from branch v2-readonly-preview at commit dca19f8, with signing disabled. Production remains V1. On 2026-12-11 the reconciliation attempt timed out on both endpoints; no new signing or deployment occurred.

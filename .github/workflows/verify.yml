@@ -14,7 +14,7 @@ jobs:
         with:
           node-version: '22'
       - run: for module in docs/*.mjs; do node --check "$module"; done
-      - run: node --test tests/client.test.mjs
+      - run: node --test tests/client.test.mjs tests/reconciliation.test.mjs
   realms:
     runs-on: ubuntu-latest
     timeout-minutes: 15
