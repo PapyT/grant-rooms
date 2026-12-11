@@ -110,6 +110,16 @@ with tempfile.TemporaryDirectory(prefix='grant-browser-') as profile:
             blocked=evaljs("(async()=>{try{await (await import('./onyx-workspace.mjs')).walletAccount();return false}catch(e){return e.message.includes('Switch Adena')}})()")
             assert blocked
             print('PASS V2 browser recovery after reload, indexed dashboard, feature gates and wrong-network wallet rejection (simulated wallet response)',flush=True)
+        if '--public-v2' in sys.argv:
+            load('dashboard.html?program=1')
+            until("!document.querySelector('#program-view').hidden && document.querySelector('#program-rooms').children.length>=3",60)
+            assert 'Campus Innovation Grants' in evaljs("document.querySelector('#program-title').textContent")
+            assert '3.5 GNOT' in evaljs("document.querySelector('#program-rooms').textContent")
+            proof=evaljs("(async()=>{const p=await import('./onyx-payments.mjs');const invoice=await p.readInvoice('2');const receipt=await p.readSettlement('2');const hash=await p.settlementTransaction(receipt);return {invoice,receipt,hash}})()")
+            assert proof['invoice']['state']=='paid',proof
+            assert proof['receipt']['amount']=='500000',proof
+            assert proof['hash']=='QOuy5okLecoJe0eGzDmHfPipCJQoZ4wJwK7Jj2UXSeY=',proof
+            print('PASS actual public V2 browser RPC, 3-room dashboard and exact invoice 2 settlement hash',flush=True)
         if '--offline-preview' in sys.argv:
             # Deterministic simulated outage, not a live chain test.
             call('Page.addScriptToEvaluateOnNewDocument',{'source':"window.fetch=async()=>{throw Error('Simulated RPC outage')};"})
