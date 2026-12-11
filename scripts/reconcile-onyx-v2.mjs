@@ -6,7 +6,8 @@ import path from 'node:path'
 export const namespace='g1zdu6egnzcx2dcqazmhu24ktycj73yh23fsgjx7'
 export const manager='g1vpcwuc0gfd0de9jmqf2k6uzm2pf097vpwaxsgr'
 export const payee='g19l90k9y4tpyn88z6vve6m9ew3asfhd2yuwgy5s'
-export const endpoints=['https://rpc.onyx.testnets.gno.land:443','https://rpc.latest.testnets.gno.land:443']
+// Cumulo is a community-operated RPC, not an official Gno endpoint.
+export const endpoints=['https://rpc.onyx.testnets.gno.land:443','https://rpc.latest.testnets.gno.land:443','https://gno.rpc.testnet.cumulo.me']
 const root='gno.land/r/'+namespace+'/'
 const min=1766192n
 const uploads={grantvendor:1765716,grantrooms:1765783,grantviews:1765813}
