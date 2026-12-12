@@ -34,6 +34,7 @@ test('transaction hashes and shell quoting',()=>{
  assert.equal(txHash(h),h);assert.throws(()=>txHash('bad'))
  if(deployment.signingEnabled===false)assert.match(cliCommand({}),/Read-only/)
  else if(deployment.walletQA)assert.match(cliCommand({}),/Wallet QA/)
+ else if(deployment.acceptanceOwner)assert.match(cliCommand({}),/Sign with Adena/)
  else assert.ok(cliCommand({func:'CreateProgram',owner:good,send:'',args:["a'b","campus"]}).includes("'a'\\''b'"))
 })
 
@@ -149,4 +150,48 @@ test('Both contract checks start together and are required before selection',asy
  assert.equal(complete,false)
  callbacks[1]()
  assert.equal(await pending,rpc)
+})
+
+test('acceptance scope protects the public case study and permits normal program names',async()=>{
+ const {assertAcceptanceScope}=await import('../docs/acceptance.mjs')
+ const config={realm:'rooms',vendor:'invoices',acceptanceOwner:good,acceptancePrograms:['2']}
+ const other='g13c6w4ssnu7ja3jemkxq05ct7qfc96gfuqqfn9a'
+ const deps={readProgram:async id=>({id,owner:id==='3'?good:other}),readRoom:async id=>({id,programId:id,treasury:'treasury-'+id}),readInvoice:async id=>({id,room:'treasury-2'})}
+ const check=action=>assertAcceptanceScope(action,config,deps)
+ await check({func:'CreateProgramOnce',owner:good,send:'',args:['Community Innovation Grants','campus','request-key-000001']})
+ await assert.rejects(check({func:'CreateProgramOnce',owner:other,send:'',args:[]}),/designated/)
+ await assert.rejects(check({func:'AddRoomOnce',owner:good,send:'',args:['1']}),/designated/)
+ await check({func:'AddRoomOnce',owner:good,send:'',args:['2']})
+ await check({func:'FundRoomOnce',owner:good,send:'100000ugnot',args:['3']})
+ await assert.rejects(check({func:'FundRoomsBatch',owner:good,send:'200000ugnot',args:['2:100000,1:100000']}),/designated/)
+ await check({func:'IssueInvoiceOnce',pkg:'invoices',roomId:'2',args:['treasury-2'],send:''})
+ await assert.rejects(check({func:'IssueInvoiceOnce',pkg:'invoices',roomId:'2',args:['treasury-1'],send:''}),/designated/)
+ await check({func:'VoidInvoice',pkg:'invoices',roomId:'2',args:['9'],send:''})
+ await assert.rejects(check({func:'PayInvoice',owner:good,send:'100000ugnot',args:['2','9']}),/designated/)
+ await assert.rejects(check({func:'Unknown',owner:good,send:'',args:['2']}),/designated/)
+})
+test('signing coordination refuses a concurrent or unsupported lock',async()=>{
+ const {withWalletLock}=await import('../docs/acceptance.mjs')
+ let calls=0
+ const work=()=>++calls
+ const locks={request:async (key,options,callback)=>{assert.equal(key,'grant-rooms/onyx-wallet-signing');assert.equal(options.ifAvailable,true);return callback(null)}}
+ await assert.rejects(withWalletLock(work,locks),/Another/)
+ await assert.rejects(withWalletLock(work,{}),/supports secure/)
+ assert.equal(calls,0)
+ assert.equal(await withWalletLock(work,{request:async(k,o,fn)=>fn({})}),1)
+})
+
+test('wallet intent validation rejects altered destinations, request keys and attached funds',async()=>{
+ const {validateWalletIntent}=await import('../docs/onyx-workspace.mjs')
+ const config={realm:'rooms',vendor:'invoices',requestKeys:true,batches:true,lifecycle:true}
+ const key='request-key-000001'
+ const create={func:'CreateProgramOnce',kind:'CreateProgram',owner:good,send:'',args:['Community Innovation Grants','campus',key],requestKey:key}
+ assert.equal(validateWalletIntent(create,config),create)
+ for(const bad of [{...create,pkg:'untrusted'},{...create,send:'1ugnot'},{...create,requestKey:'different-key-0001'},{...create,kind:'FundRoom'},{...create,args:['x','custom',key,'extra']},{...create,maxDeposit:'5000001ugnot'}])assert.throws(()=>validateWalletIntent(bad,config))
+ const fund={func:'FundRoomsBatch',kind:'FundRoomsBatch',owner:good,send:'300000ugnot',args:['2:100000,3:200000',key],requestKey:key}
+ assert.equal(validateWalletIntent(fund,config),fund)
+ assert.throws(()=>validateWalletIntent({...fund,send:'299999ugnot'},config))
+ assert.throws(()=>validateWalletIntent({...fund,args:['2:100000,2:200000',key]},config))
+ assert.throws(()=>validateWalletIntent({func:'PayInvoice',owner:good,send:'1ugnot',args:['1','2']},config))
+ assert.doesNotThrow(()=>validateWalletIntent({func:'SetApprovalThreshold',owner:good,send:'',args:['2','0']},config))
 })

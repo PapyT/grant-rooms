@@ -2,6 +2,16 @@ import {address, readStruct, recordId, realm, query, rpc, gnot} from './onyx-wor
 import {readRoom, readInvoice, vendor} from './onyx-payments.mjs'
 const num = name => [name, 'number']
 const str = name => [name, 'text']
+export async function readRoomLifecycle(id) {
+  const args=[recordId(id)], method='ReadRoomLifecycle'
+  const fields=[['frozen','Frozen'],['closed','Closed'],['closeHeight','CloseHeight'],['closeApproved','CloseApproved'],['returned','Returned'],['approvalThreshold','ApprovalThreshold']]
+  const entries=await Promise.all(fields.map(async ([key,field])=>[key,await readInt(realm,method,args,'.'+field)]))
+  const pendingManager=await readText(realm,method,args,'.PendingManager')
+  const result={...Object.fromEntries(entries),pendingManager}
+  for(const key of ['frozen','closed','closeApproved'])if(!['0','1'].includes(result[key]))throw Error('Invalid room lifecycle response.')
+  return result
+}
+export function readPendingProgramOwner(id){return readText(realm,'ReadPendingProgramOwner',[recordId(id)])}
 export function readProgram(id) {
   return readStruct(realm, 'ReadProgram', id, 'Program', [num('id'),str('owner'),str('name'),str('template'),num('roomCount')])
 }

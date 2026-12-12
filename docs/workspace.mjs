@@ -1,3 +1,4 @@
+import {withWalletLock} from './acceptance.mjs'
 import {keyedAction,operationKind,recoverAction} from './requests.mjs'
 import {deployment} from './deployment.mjs'
 import {connectWallet,getWalletSnapshot,isCanceled} from './adena.mjs'
@@ -106,17 +107,17 @@ function render() {
   const wallet=getWalletSnapshot(); updateOwnerAction(wallet)
   $('workspace-title').textContent=draft.programId?draft.programName:'Create a program'
   $('workspace-context').textContent=draft.programId?'Program #'+draft.programId:'New program'
-  const qa=Boolean(deployment.walletQA),roomReadOnly=qa||deployment.signingEnabled===false
+  const qa=Boolean(deployment.walletQA),roomReadOnly=qa||deployment.signingEnabled===false,cliDisabled=qa||Boolean(deployment.acceptanceOwner)||deployment.signingEnabled===false
   $('room-release-note').hidden=!roomReadOnly
   $('qa-name-help').hidden=!qa||Boolean(draft.programId)
   $('room-release-note').textContent=qa?'Room creation and funding are not enabled in this wallet preview.':'Room creation and funding are unavailable in this read-only preview.'
   $('room-advanced').hidden=roomReadOnly
   $('add-one').hidden=roomReadOnly
   $('add-one').disabled=locked||roomReadOnly
-  for(const node of document.querySelectorAll('.cli-only'))node.hidden=qa||deployment.signingEnabled===false
+  for(const node of document.querySelectorAll('.cli-only'))node.hidden=cliDisabled
   $('rooms-empty-copy').textContent=roomReadOnly?'':draft.programId?'Add a room to plan its first budget.':'Plan your first room, then create the program.'
-  $('sign-cli').hidden=qa||deployment.signingEnabled===false
-  $('sign-cli').disabled=qa||deployment.signingEnabled===false
+  $('sign-cli').hidden=cliDisabled
+  $('sign-cli').disabled=cliDisabled
   $('program-action').textContent='Review & create'
   $('rooms-empty-copy').hidden=roomReadOnly
   $('empty-rooms').querySelector('.empty-symbol').hidden=roomReadOnly
@@ -147,15 +148,15 @@ function render() {
     $('pending-label').textContent = pending.title
     $('pending-command').textContent = cliCommand(pending)
     $('pending-hash').value = pending.hash || ''
-    $('pending-hash').disabled = busy
+    $('pending-hash').disabled = busy||Boolean(pending.hash)
     $('verify').disabled = busy
-    $('clear-pending').disabled = busy || Boolean(pending.requestKey&&!pending.rejected)
+    $('clear-pending').disabled = busy || Boolean((pending.requestKey||pending.hash)&&!pending.rejected)
     $('recover-pending').hidden = !pending.requestKey
     $('recover-pending').disabled=busy
     $('retry-pending').hidden=!pending.requestKey
-    $('retry-pending').disabled=busy||Boolean(pending.hash)
+    $('retry-pending').disabled=busy||Boolean(pending.hash&&!pending.rejected)
     $('verify').disabled=busy||!pending.hash
-    $('clear-pending').hidden=Boolean(pending.requestKey&&!pending.rejected)
+    $('clear-pending').hidden=Boolean((pending.requestKey||pending.hash)&&!pending.rejected)
     link($('pending-link'), pending.hash && txURL(pending.hash))
   }
 }
@@ -226,7 +227,7 @@ function makeBatch(kind){
   return keyedAction({func:kind,indices,owner:individual[0].owner,send:creating?'':total+'ugnot',args:creating?[draft.programId,entries]:[entries],
    title:creating?'Create '+indices.length+' rooms atomically':'Fund '+indices.length+' rooms atomically',
    gasWanted:'50000000',gasFee:'500000ugnot',maxDeposit:'5000000ugnot',
-   details:[...individual.flatMap((a,i)=>[['Entry '+(i+1),a.details.map(([k,v])=>k+': '+v).join(' · ')] ]),['CLI gas fee','0.5 test GNOT; additional storage deposits may apply'],['Atomicity','All entries commit or all roll back']]})
+   details:[...individual.flatMap((a,i)=>[['Entry '+(i+1),a.details.map(([k,v])=>k+': '+v).join(' · ')] ]),['Fees','Review network fees and storage costs in your wallet'],['Atomicity','All entries commit or all roll back']]})
 }
 $('batch-rooms').onclick=()=>{try{showReview(makeBatch('AddRoomsBatch'))}catch(e){fail(e)}}
 $('batch-fund').onclick=()=>{try{showReview(makeBatch('FundRoomsBatch'))}catch(e){fail(e)}}
@@ -374,7 +375,7 @@ $('add-one').onclick = () => addRooms(1)
 $('refresh').onclick = () => process(() => refresh())
 $('program-action').onclick = () => review('CreateProgram')
 $('cancel').onclick = () => $('review').close()
-$('sign-cli').onclick = () => { try { assertSigningEnabled(); if(deployment.walletQA)throw Error('Use Adena for this wallet QA preview.'); stage(reviewed) } catch (error) { $('review').close(); fail(error) } }
+$('sign-cli').onclick = () => { try { assertSigningEnabled(); if(deployment.walletQA||deployment.acceptanceOwner)throw Error('Sign with Adena.'); stage(reviewed) } catch (error) { $('review').close(); fail(error) } }
 $('connect').onclick = () => process(async () => {
   const account=await connectWallet()
   if(account.state!=='connected')throw Error(account.message)
@@ -420,21 +421,17 @@ $('sign-wallet').onclick=()=>{
   $('review').close()
   process(async()=>{
     if(!action)throw Error('Review the request before signing.')
-    if(navigator.locks?.request){
-      await navigator.locks.request(storageKey+'/signing',{ifAvailable:true},async lock=>{
-        if(!lock)throw Error('Another Grant Rooms tab is handling a wallet request. Check that tab and Adena before retrying.')
-        await signReviewed(action)
-      })
-    }else await signReviewed(action)
+    await withWalletLock(()=>signReviewed(action))
   })
 }
 $('pending-hash').addEventListener('change', () => {
   try {
     const value = $('pending-hash').value.trim()
+    if(draft.pending.hash&&(!value||txHash(value)!==draft.pending.hash))throw Error('Verify the recorded transaction before changing its hash.')
     change(() => { draft.pending.hash = value ? txHash(value) : '' })
-    $('clear-pending').disabled = busy || Boolean(draft.pending.requestKey&&!draft.pending.rejected)
+    $('clear-pending').disabled = busy || Boolean((draft.pending.requestKey||draft.pending.hash)&&!draft.pending.rejected)
     $('verify').disabled=busy||!draft.pending.hash
-    $('retry-pending').disabled=busy||Boolean(draft.pending.hash)
+    $('retry-pending').disabled=busy||Boolean(draft.pending.hash&&!draft.pending.rejected)
     link($('pending-link'), draft.pending.hash && txURL(draft.pending.hash))
   } catch { /* Verification reports invalid hashes explicitly. */ }
 })
@@ -442,6 +439,7 @@ $('verify').onclick = () => {
   const value = $('pending-hash').value
   process(async () => {
     const hash = txHash(value)
+    if(draft.pending.hash&&draft.pending.hash!==hash)throw Error('Verify the recorded transaction first.')
     change(() => { draft.pending.hash = hash })
     await verify(hash)
   })
@@ -451,7 +449,7 @@ $('retry-pending').onclick=()=>process(async()=>{
   const action=draft.pending
   if(!action?.requestKey)throw Error('No saved request key.')
   assertSigningEnabled()
-  if(action.hash)throw Error('Verify the existing transaction hash instead of retrying.')
+  if(action.hash&&!action.rejected)throw Error('Verify the existing transaction hash instead of retrying.')
   say('Checking saved request on Onyx...',true)
   const existing=await recoverAction(action)
   if(existing)return applyConfirmed(existing,'')
@@ -459,7 +457,7 @@ $('retry-pending').onclick=()=>process(async()=>{
   showReview(structuredClone(action))
 })
 $('clear-pending').onclick = () => {
-  if (busy || !draft.pending || (draft.pending.requestKey&&!draft.pending.rejected)) return
+  if (busy || !draft.pending || ((draft.pending.requestKey||draft.pending.hash)&&!draft.pending.rejected)) return
   if (!confirm('Only clear after checking wallet activity and the public ledger. A transaction may have already been included. Do not blindly resubmit. Clear the local pending record?')) return
   edit(() => { draft.pending = null })
   say('Action cleared. Draft inputs are saved.')

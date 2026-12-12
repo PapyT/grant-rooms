@@ -19,11 +19,11 @@ window.addEventListener('storage', event => {
   if (event.key === key) { preference = ['system','light','dark'].includes(event.newValue) ? event.newValue : 'system'; apply() }
 })
 function mount() {
-  if(deployment.signingEnabled===false||deployment.walletQA){
+  if(deployment.signingEnabled===false||deployment.walletQA||deployment.acceptanceOwner){
     const banner=document.createElement('aside')
     banner.className='release-preview-banner'
     banner.setAttribute('role','status')
-    banner.textContent=deployment.walletQA?'Testnet preview · Only QA program creation is enabled. Use test funds only.':'Testnet preview · Read-only access.'
+    banner.textContent=deployment.acceptanceOwner?'Onyx testnet · Transaction access is limited to designated acceptance programs. Use test funds only.':deployment.walletQA?'Testnet preview · Only QA program creation is enabled. Use test funds only.':'Testnet preview · Read-only access.'
     document.body.prepend(banner)
   }
   const header = document.querySelector('.masthead-inner, .nav-inner')

@@ -60,7 +60,7 @@
           </div>
           <div class="panel-actions">
             <button type="submit" class="button button-primary">Find invoice</button>
-            <a href="?invoice=1&amp;room=1">View example</a>
+            <a href="?invoice=1&amp;room=1">View recorded invoice</a>
           </div>
         </form>
         <article id="invoice-card" class="room-card role-panel" hidden>
@@ -100,10 +100,10 @@
       <p id="action-summary"></p>
       <div id="action-controls" hidden>
         <details class="cli-only"><summary>Advanced: command-line signing</summary><code id="payment-command"></code><button type="button" class="button button-outline" id="copy-payment">Copy command</button></details>
-        <label>Transaction hash<input id="payment-hash" autocomplete="off" spellcheck="false"></label>
+        <details class="quiet-details"><summary>Manual verification</summary><label>Transaction hash<input id="payment-hash" autocomplete="off" spellcheck="false"></label></details>
         <div class="panel-actions">
           <button type="button" class="button button-primary" id="verify-payment">Verify on Onyx</button>
-          <button type="button" class="button button-outline" id="recover-payment" hidden>Recover from chain</button><button type="button" class="button button-outline" id="retry-payment" hidden>Retry same request</button><button type="button" class="button button-outline" id="clear-payment">Clear rejected request</button>
+          <button type="button" class="button button-outline" id="recover-payment" hidden>Recover from chain</button><button type="button" class="button button-outline" id="retry-payment" hidden>Review saved request</button><button type="button" class="button button-outline" id="clear-payment">Clear rejected request</button>
         </div>
       </div>
       <div class="panel-actions"><a id="action-tx" hidden>Transaction result</a></div>
@@ -116,7 +116,7 @@
     <dl id="payment-review-terms"></dl>
     <div class="panel-actions">
       <button type="button" class="button button-primary" id="payment-wallet">Sign with Adena</button>
-      <button type="button" class="button button-outline" id="payment-cli">Use gnokey</button>
+      <button type="button" class="button button-outline" id="payment-cli">Advanced signing</button>
       <button type="button" class="button button-outline" id="payment-cancel">Cancel</button>
     </div>
   </dialog>

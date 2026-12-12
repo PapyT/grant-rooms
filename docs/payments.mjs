@@ -1,3 +1,6 @@
+import {withWalletLock} from './acceptance.mjs'
+import {getWalletSnapshot,isCanceled} from './adena.mjs'
+import {readRoomLifecycle} from './discovery.mjs'
 import {keyedAction,operationKind,recoverAction} from './requests.mjs'
 import {deployment} from './deployment.mjs'
 import {prepareSigning,assertSigningEnabled} from './onyx-workspace.mjs'
@@ -60,7 +63,7 @@ function renderInvoice() {
   $('invoice-card').hidden = !current
   $('receipt-card').hidden = !current?.receipt
   if (!current) return
-  const { invoice, room, balance, receipt, hash } = current
+  const { invoice, room, balance, receipt, hash, lifecycle } = current
   $('invoice-heading').textContent = 'Invoice #' + invoice.id + ' · ' + invoice.reference
   $('invoice-state').dataset.tone = { open: 'pending', paid: 'positive', voided: 'neutral' }[invoice.state] || 'neutral'
   $('invoice-state').textContent = {open: 'Open', paid: 'Paid on Onyx', voided: 'Voided'}[invoice.state] || invoice.state
@@ -81,11 +84,13 @@ function renderInvoice() {
   $('review-void').hidden = deployment.walletQA||deployment.signingEnabled===false||draft.role!=='vendor' || invoice.state!=='open'
   $('review-void').disabled = busy || !ready || Boolean(draft.action)
   $('review-payment').hidden = deployment.walletQA||deployment.signingEnabled===false||!manager || invoice.state !== 'open'
-  $('review-payment').disabled = busy || !ready || Boolean(draft.action) || !matches || !sufficient
+  const inactive=lifecycle&&(lifecycle.closed==='1'||lifecycle.frozen==='1')
+  $('review-payment').disabled = busy || !ready || Boolean(draft.action) || !matches || !sufficient||Boolean(inactive)
   $('manager-note').textContent = !manager || invoice.state !== 'open' ? '' :
     !room ? 'Enter a room ID and load the invoice to review payment.' :
     !matches ? 'This invoice is assigned to a different room.' :
-    !sufficient ? 'This room has insufficient available funding.' : 'The assigned manager can pay the exact invoice amount.'
+    inactive ? 'This room is closed or spending is paused.' :
+    !sufficient ? 'This room has insufficient available funding.' : lifecycle&&BigInt(lifecycle.approvalThreshold)>0n&&BigInt(invoice.amount)>=BigInt(lifecycle.approvalThreshold)?'This invoice requires the program owner’s approval before payment.':''
   if (receipt) {
     terms($('receipt-terms'), [
       ['Verified paying room', receipt.room], ['Recipient', receipt.recipient],
@@ -105,13 +110,14 @@ function render() {
   const readOnly=deployment.walletQA||deployment.signingEnabled===false
   $('payment-release-note').hidden=!readOnly
   $('vendor-view').hidden = draft.role !== 'vendor'||readOnly
-  $('payment-cli').hidden=readOnly
-  $('payment-cli').disabled=readOnly
+  const cliDisabled=readOnly||Boolean(deployment.acceptanceOwner)
+  $('payment-cli').hidden=cliDisabled
+  $('payment-cli').disabled=cliDisabled
   $('payment-wallet').disabled=readOnly
-  for(const node of document.querySelectorAll('.cli-only'))node.hidden=readOnly
-  $('room-id-label').hidden = draft.role !== 'manager'
+  for(const node of document.querySelectorAll('.cli-only'))node.hidden=cliDisabled
+  $('room-id-label').hidden = draft.role==='funder'
   $('funder-view').hidden = draft.role !== 'funder'
-  $('connect-payment').hidden = readOnly || draft.role === 'funder'
+  const active=getWalletSnapshot();$('connect-payment').hidden = readOnly||draft.role!=='vendor'||active.state!=='connected'||draft.vendor.issuer===active.address
   $('connect-payment').disabled = busy || !ready || Boolean(draft.action)
   for (const input of vendorForm.elements) {
     if (input.name) input.value = draft.vendor[input.name] || ''
@@ -132,13 +138,14 @@ function render() {
   if (draft.action) {
     $('payment-command').textContent = cliCommand(draft.action)
     $('payment-hash').value = draft.action.hash || ''
-    $('payment-hash').disabled = busy
-    $('verify-payment').disabled = busy
-    $('clear-payment').disabled = busy || Boolean(draft.action.requestKey&&!draft.action.rejected)
+    $('payment-hash').disabled = busy||Boolean(draft.action.hash)
+    $('verify-payment').disabled = busy||!draft.action.hash
+    $('clear-payment').disabled = busy || Boolean((draft.action.requestKey||draft.action.hash)&&!draft.action.rejected)
     $('recover-payment').hidden=!draft.action.requestKey
     $('recover-payment').disabled=busy
     $('retry-payment').hidden=!draft.action.requestKey
-    $('retry-payment').disabled=busy
+    $('retry-payment').disabled=busy||Boolean(draft.action.hash&&!draft.action.rejected)
+    $('clear-payment').hidden=Boolean((draft.action.requestKey||draft.action.hash)&&!draft.action.rejected)
   }
   renderInvoice()
 }
@@ -171,16 +178,20 @@ async function inspect() {
     }
   }
   if (draft.role === 'manager' && draft.room) {
-    const [room, balance] = await Promise.all([readRoom(draft.room), roomBalance(draft.room)])
-    Object.assign(current, { room, balance })
+    const [room, balance, lifecycle] = await Promise.all([readRoom(draft.room), roomBalance(draft.room), deployment.lifecycle?readRoomLifecycle(draft.room):null])
+    Object.assign(current, { room, balance, lifecycle })
   }
 }
 
-function openReview(action, details) {
-  reviewed = keyedAction(action)
+function showReview(action) {
+  reviewed = structuredClone(action)
   $('payment-review-label').textContent = action.title
-  terms($('payment-review-terms'), [...details, ['Signer', action.owner], ['Network', chainId]])
+  $('payment-wallet').textContent=draft.action?'Retry with Adena':'Sign with Adena'
+  terms($('payment-review-terms'), [...action.details, ['Signer', action.owner], ['Network', chainId], ...(action.requestKey?[['Request key',action.requestKey]]:[])])
   $('payment-review').showModal()
+}
+function openReview(action, details) {
+  showReview(keyedAction({...action,details}))
 }
 
 async function issueReview(event) {
@@ -195,7 +206,7 @@ async function issueReview(event) {
     const price = micro(amount || '')
     const ref = label(reference || '', 'Invoice reference')
     openReview({ func: 'IssueInvoice', pkg: vendor, title: 'Issue invoice · ' + ref,
-      args: [room, price, ref], owner, send: '' }, [
+      args: [room, price, ref], owner, send: '',roomId:canonical.id }, [
       ['Reference', ref], ['Vendor recipient', owner], ['Registered room', canonical.name+' · #'+canonical.id], ['Authorized room', room], ['Amount', gnot(price) + ' test GNOT'],
     ])
   })
@@ -205,8 +216,8 @@ async function paymentReview() {
   await run(async () => {
     if (draft.action) return
     await inspect()
-    const { invoice, room, balance } = current
-    if (invoice.state !== 'open' || room?.treasury !== invoice.room || BigInt(balance.available) < BigInt(invoice.amount)) {
+    const { invoice, room, balance, lifecycle } = current
+    if (invoice.state !== 'open' || room?.treasury !== invoice.room || !balance || BigInt(balance.available) < BigInt(invoice.amount)||lifecycle&&(lifecycle.closed==='1'||lifecycle.frozen==='1')) {
       throw new Error('The invoice is not payable from this room at its current balance.')
     }
     openReview({ func: 'PayInvoice', pkg: realm, title: 'Pay invoice #' + invoice.id + ' · ' + invoice.reference,
@@ -221,11 +232,12 @@ $('review-void').onclick = () => run(async () => {
   await inspect()
   const invoice=current.invoice
   if(invoice.state!=='open')throw new Error('Only an open invoice can be voided.')
-  openReview({func:'VoidInvoice',pkg:vendor,title:'Void invoice #'+invoice.id,args:[invoice.id],owner:invoice.issuer,send:''},[['Invoice',invoice.reference],['Action','Permanently void this unpaid invoice']])
+  const roomId=recordId(draft.room||draft.vendor.grantRoom||'');const room=await readRoom(roomId);if(room.treasury!==invoice.room)throw Error('Select the grant room assigned to this invoice.')
+  openReview({func:'VoidInvoice',pkg:vendor,title:'Void invoice #'+invoice.id,args:[invoice.id],owner:invoice.issuer,send:'',roomId},[['Invoice',invoice.reference],['Action','Permanently void this unpaid invoice']])
 })
 function stage(action) {
   const stored = saved()
-  if (stored?.action || draft.action) throw new Error('A saved action is pending. Verify it before sending another.')
+  if (JSON.stringify(stored)!==JSON.stringify(draft)||stored?.action || draft.action) throw new Error('A saved action is pending. Verify it before sending another.')
   change(next => { next.action = { ...action, hash: '' }; next.last = null })
   $('payment-review').close()
   notice('')
@@ -248,14 +260,14 @@ async function applyConfirmed(result,hash){
     next.last = { title: action.title, hash, invoice, status: result.failed ? 'Rejected on Onyx' : 'Confirmed on Onyx' }
     next.action = null
     if(hash)next.used.push(hash)
-    if (!result.failed && kind === 'IssueInvoice') next.invoice = result.id
+    if (!result.failed && kind === 'IssueInvoice'){next.invoice=result.id;next.room=action.roomId||next.room}
   })
   notice(result.failed ? 'Onyx included and rejected this action. It did not change the invoice terms or create a receipt.' : '', true)
   if (draft.invoice) await inspect()
 }
 
 vendorForm.addEventListener('submit', issueReview)
-vendorForm.addEventListener('input', event => change(next => { next.vendor[event.target.name] = event.target.value }))
+vendorForm.addEventListener('input', event => {change(next => { next.vendor[event.target.name] = event.target.value });if(event.target.name==='issuer'){const a=getWalletSnapshot();$('connect-payment').hidden=a.state!=='connected'||draft.vendor.issuer===a.address}})
 lookup.addEventListener('input', event => { change(next => { next[event.target.name] = event.target.value }); current = null; renderInvoice() })
 lookup.addEventListener('submit', event => { event.preventDefault(); notice(''); run(inspect) })
 for (const button of document.querySelectorAll('[data-role]')) {
@@ -273,43 +285,52 @@ $('program-lookup').onsubmit = event => {
     link($('tracked-program'), ledgerWeb + ':program/' + id)
   } catch (error) { notice(error.message) }
 }
-$('connect-payment').onclick = () => run(async () => {
-  if (!window.adena) throw new Error('Adena is unavailable. You can use gnokey from the action review.')
-  const response = await window.adena.AddEstablish('Grant Rooms')
-  if (response?.code !== 0) throw new Error(response?.message || 'Adena connection was not approved.')
-  const signer = await walletAccount()
-  if (draft.role === 'vendor' && !draft.vendor.issuer) change(next => { next.vendor.issuer = signer })
-  notice('Adena is connected to Onyx.')
-})
+ $('connect-payment').onclick=()=>run(async()=>{const signer=await walletAccount();if(draft.vendor.issuer&&draft.vendor.issuer!==signer&&!confirm('Use the connected wallet as the invoice recipient?'))return;change(next=>{next.vendor.issuer=signer});notice('')})
+window.addEventListener('grant-wallet-state',e=>{if(busy||!ready||draft.action)return;const a=e.detail;if(a.state==='connected'&&draft.role==='vendor'&&!draft.vendor.issuer){change(next=>{next.vendor.issuer=a.address});render()}else $('connect-payment').hidden=deployment.walletQA||deployment.signingEnabled===false||draft.role!=='vendor'||a.state!=='connected'||draft.vendor.issuer===a.address})
 $('review-payment').onclick = paymentReview
 $('payment-cancel').onclick = () => $('payment-review').close()
 $('payment-cli').onclick = () => {
-  try { assertSigningEnabled(); stage(reviewed) } catch (error) { $('payment-review').close(); notice(error.message) }
+  try { assertSigningEnabled(); if(deployment.acceptanceOwner||deployment.walletQA)throw Error('Sign with Adena.');stage(reviewed) } catch (error) { $('payment-review').close(); notice(error.message) }
 }
-$('payment-wallet').onclick = () => {
+function assertCurrent(){
+  if(JSON.stringify(saved())!==JSON.stringify(draft))throw Error('This invoice workspace changed in another tab. Reopen the transaction review.')
+}
+async function signReviewed(action){
+  assertCurrent()
+  const retry=Boolean(draft.action)
+  if(retry){
+    const pending=draft.action
+    if(!pending.requestKey||action.requestKey!==pending.requestKey||action.func!==pending.func||action.pkg!==pending.pkg||action.owner!==pending.owner||action.send!==pending.send||action.roomId!==pending.roomId||JSON.stringify(action.args)!==JSON.stringify(pending.args))throw Error('The saved transaction changed. Review it again.')
+    if(pending.hash&&!pending.rejected)throw Error('Verify the recorded transaction instead of retrying.')
+    notice('Checking transaction status…',true)
+    const recovered=await recoverAction(pending)
+    if(recovered)return applyConfirmed(recovered,'')
+  }
+  const response=await signOnyx(action,{beforeRequest:()=>{
+    assertCurrent()
+    if(retry)change(next=>{next.action.rejected=false;next.action.hash=''})
+    else stage(action)
+  },onStatus:message=>notice(message,Boolean(draft.action))})
+  if(response?.data?.hash){
+    const hash=txHash(response.data.hash)
+    change(next=>{Object.assign(next.action,{hash,walletHash:true})})
+    notice('Verifying transaction on Onyx…',true)
+    await verify(hash)
+  }else if(isCanceled(response)){
+    if(retry)notice('Approval canceled. Your saved request is available to review again.',true)
+    else {change(next=>{next.action=null});notice('Approval canceled.')}
+  }else notice('No transaction confirmation received. Check wallet activity before continuing.',true)
+}
+$('payment-wallet').onclick=()=>{
+  const action=reviewed
   $('payment-review').close()
-  run(async () => {
-    const action = reviewed
-    if (await walletAccount() !== action.owner) throw new Error('Switch Adena to the reviewed signer.')
-    await prepareSigning()
-    stage(action)
-    const response = await signOnyx(action)
-    if (response?.data?.hash) {
-      const hash = txHash(response.data.hash)
-      change(next => { Object.assign(next.action, { hash, walletHash: true }) })
-      await verify(hash)
-    } else if (response?.code === 4000) {
-      change(next => { next.action = null })
-      notice('Signing was canceled. Your inputs are saved.')
-    } else {
-      notice('Adena returned no transaction hash. Check wallet activity before clearing this action.', true)
-    }
-  })
+  run(async()=>{if(!action)throw Error('Review the transaction first.');await withWalletLock(()=>signReviewed(action))})
 }
 $('verify-payment').onclick = () => {
   const value = $('payment-hash').value
   run(async () => {
     const hash = txHash(value)
+    if(draft.action.hash&&draft.action.hash!==hash)throw Error('Verify the recorded transaction first.')
     change(next => { next.action.hash = hash })
     await verify(hash)
   })
@@ -317,12 +338,23 @@ $('verify-payment').onclick = () => {
 $('payment-hash').onchange = () => {
   const value = $('payment-hash').value.trim()
   try {
+    if(draft.action.hash&&(!value||txHash(value)!==draft.action.hash))throw Error('Verify the recorded transaction first.')
     change(next => { next.action.hash = value ? txHash(value) : '' })
-    $('clear-payment').disabled = busy
+    render()
   } catch { /* Verification reports invalid hashes explicitly. */ }
 }
 $('recover-payment').onclick=()=>run(async()=>{const result=await recoverAction(draft.action);if(result)await applyConfirmed(result,'');else notice('No committed operation found. Retry only using this same request key.',true)})
-$('retry-payment').onclick=()=>run(async()=>{const action=draft.action;if(!action?.requestKey)throw Error('No request key.');assertSigningEnabled();const existing=await recoverAction(action);if(existing)return applyConfirmed(existing,'');if(await walletAccount()!==action.owner)throw Error('Switch to the reviewed signer.');await prepareSigning();change(next=>{next.action.rejected=false;next.action.hash=''});const response=await signOnyx(action);if(response?.data?.hash){const hash=txHash(response.data.hash);change(next=>{next.action.hash=hash});await verify(hash)}else notice('No hash returned. Keep the same request key.',true)})
+$('retry-payment').onclick=()=>run(async()=>{
+  const action=draft.action
+  if(!action?.requestKey)throw Error('This transaction cannot be retried automatically.')
+  assertSigningEnabled()
+  if(action.hash&&!action.rejected)throw Error('Verify the recorded transaction instead of retrying.')
+  notice('Checking transaction status…',true)
+  const existing=await recoverAction(action)
+  if(existing)return applyConfirmed(existing,'')
+  notice('Review the saved transaction before retrying.',true)
+  showReview(structuredClone(action))
+})
 $('clear-payment').onclick = () => {
   if (busy || !draft.action || (draft.action.requestKey&&!draft.action.rejected)) return
   if (!confirm('Check wallet activity and the public invoice first. A transaction may already have been included. Clear only the local pending record?')) return
@@ -330,6 +362,7 @@ $('clear-payment').onclick = () => {
   notice('Action cleared. Your inputs are saved.')
   render()
 }
+window.addEventListener('storage',event=>{if(event.key===key&&!busy){draft={...blank,...saved()};current=null;render();if(draft.action?.hash)run(()=>verify(draft.action.hash));else if(draft.invoice)run(inspect)}})
 $('copy-payment').onclick = async () => {
   try {
     await navigator.clipboard.writeText(cliCommand(draft.action))

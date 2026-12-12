@@ -38,7 +38,7 @@
           <h1 id="headline">Every grant. <span>Accounted for.</span></h1>
           <p class="lede">Separate grant budgets, give managers controlled spending authority, and verify every vendor payment against a shared public receipt.</p>
           <div class="actions">
-            <a class="button primary" href="./setup.html">Create a program <span class="arrow" aria-hidden="true"></span></a>
+            <a class="button primary" href="./setup.html?new=1">Create a program <span class="arrow" aria-hidden="true"></span></a>
             <a class="button secondary" href="./payments.html?invoice=1&amp;room=1">Explore live records <span class="arrow external" aria-hidden="true"></span></a>
           </div>
           <p class="network-note">Onyx testnet · Public records, no wallet required.</p>
@@ -51,10 +51,10 @@
           </div>
           <div class="preview-main">
             <div class="preview-heading">
-              <div><p class="preview-label">Campus example</p><h2 id="preview-title">Campus Innovation Grants</h2></div>
+              <div><p class="preview-label">Campus grant case study</p><h2 id="preview-title">Campus Innovation Grants</h2></div>
               <a class="preview-link" href="https://onyx.testnets.gno.land/r/g1zdu6egnzcx2dcqazmhu24ktycj73yh23fsgjx7/grantviews:program/1">View program <span class="arrow external" aria-hidden="true"></span></a>
             </div>
-            <div class="switcher" aria-label="Program preview" hidden>
+            <div class="switcher" aria-label="Program activity" hidden>
               <button type="button" id="budget-tab" aria-controls="budget-panel">Budgets</button>
               <button type="button" id="receipt-tab" aria-controls="receipt-panel">Receipt</button>
             </div>
@@ -149,15 +149,15 @@
       <div class="questions">
         <details><summary>What is a grant room?</summary><p>It is a dedicated budget and native Gno treasury address with an assigned manager. Funders can track planned, funded, spent, and available amounts for each room.</p></details>
         <details><summary>Who can pay an invoice?</summary><p>The manager assigned to the invoice’s room can authorize payment. The contract checks the room, vendor and exact amount before settlement. Configured approval thresholds also apply.</p></details>
-        <details><summary>Do I need a wallet?</summary><p>Public programs, invoices, and receipts are readable in your browser. This wallet preview supports creating a QA program with Adena. Other transaction types remain restricted while their wallet workflows are validated.</p></details>
-        <details><summary>Can I use real funds?</summary><p>No. This is a testnet preview. Use only test GNOT.</p></details>
+        <details><summary>Do I need a wallet?</summary><p>Public records are readable without a wallet. Connect Adena to create a program, fund a room, issue invoices or authorize a transaction.</p></details>
+        <details><summary>Can I use real funds?</summary><p>No. Grant Rooms runs on Onyx. Use test GNOT only; it has no monetary value.</p></details>
       </div>
     </section>
 
     <section class="ending" aria-labelledby="ending-title">
       <div class="wrap ending-inner">
-        <div><h2 id="ending-title">Start with one grant.</h2><p>Explore a public program or create a test program.</p></div>
-        <a class="button primary" href="./setup.html">Create a program <span class="arrow" aria-hidden="true"></span></a>
+        <div><h2 id="ending-title">Start with one grant.</h2><p>Create a program and organize your grant budgets.</p></div>
+        <a class="button primary" href="./setup.html?new=1">Create a program <span class="arrow" aria-hidden="true"></span></a>
       </div>
     </section>
   </main>

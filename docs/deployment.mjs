@@ -1,6 +1,6 @@
-// Isolated testnet-only wallet acceptance preview. Never promote to production.
+// Testnet release candidate. Remove acceptance scope only after full wallet verification.
 export const deployment=Object.freeze({
-  "version": "onyx-v2-wallet-qa",
+  "version": "onyx-v2-release-candidate",
   "chainId": "onyx-1",
   "rpc": "https://gno.rpc.testnet.cumulo.me",
   "rpcFallbacks": [
@@ -19,5 +19,7 @@ export const deployment=Object.freeze({
   "requestKeys": true,
   "batches": true,
   "signingEnabled": true,
-  "walletQA": true
+  "walletQA": false,
+  "acceptanceOwner": "g13c6w4ssnu7ja3jemkxq05ct7qfc96gfuqqfn9a",
+  "acceptancePrograms": ["2"]
 })
