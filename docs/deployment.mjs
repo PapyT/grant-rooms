@@ -1,6 +1,6 @@
-// Testnet release candidate. Remove acceptance scope only after full wallet verification.
+// Public Onyx testnet configuration. Contract authorization remains authoritative.
 export const deployment=Object.freeze({
-  "version": "onyx-v2-release-candidate",
+  "version": "onyx-v2",
   "chainId": "onyx-1",
   "rpc": "https://gno.rpc.testnet.cumulo.me",
   "rpcFallbacks": [
@@ -20,6 +20,5 @@ export const deployment=Object.freeze({
   "batches": true,
   "signingEnabled": true,
   "walletQA": false,
-  "acceptanceOwner": "g13c6w4ssnu7ja3jemkxq05ct7qfc96gfuqqfn9a",
-  "acceptancePrograms": ["2"]
+  "walletOnly": true
 })

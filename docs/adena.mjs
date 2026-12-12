@@ -33,7 +33,7 @@ let signing=false
 export function getWalletSnapshot(){return {...snapshot}}
 function emit(next){snapshot=next;if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('grant-wallet-state',{detail:getWalletSnapshot()}));return getWalletSnapshot()}
 function api(){return typeof window!=='undefined'?window.adena:null}
-function timeout(p,ms=10000){let t;return Promise.race([Promise.resolve(p),new Promise((_,reject)=>{t=setTimeout(()=>reject(Error('Adena did not respond. Open and unlock the extension, then refresh.')),ms)})]).finally(()=>clearTimeout(t))}
+function timeout(p,ms=10000){let t;return Promise.race([Promise.resolve(p),new Promise((_,reject)=>{t=setTimeout(()=>reject(Error('Adena did not respond. Open Adena, unlock it if necessary, and try again.')),ms)})]).finally(()=>clearTimeout(t))}
 async function updateBalance(account,generation){
   if(account.state!=='connected')return
   try{
@@ -85,8 +85,8 @@ export async function requestContract(request,{onStatus=()=>{}}={}){
   if(signing)throw Error('A wallet request is already in progress. Check Adena.')
   if(typeof api()?.DoContract!=='function')throw Error('Adena signing API unavailable. Unlock or update the extension.')
   signing=true
-  onStatus('Waiting for Adena approval. Open the extension if its popup is behind another window.')
-  let timer=setTimeout(()=>onStatus('Still waiting for Adena. Check the extension icon and any pending approval window. Do not submit again.'),12000)
+  onStatus('Approve or cancel the transaction in Adena.')
+  let timer=setTimeout(()=>onStatus('Waiting for wallet confirmation. Check Adena before retrying.'),12000)
   try{
     const result=await api().DoContract(request,{withNotification:true,isVisibleResult:true})
     if(result?.data?.hash)return result

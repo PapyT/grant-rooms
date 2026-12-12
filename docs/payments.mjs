@@ -110,7 +110,7 @@ function render() {
   const readOnly=deployment.walletQA||deployment.signingEnabled===false
   $('payment-release-note').hidden=!readOnly
   $('vendor-view').hidden = draft.role !== 'vendor'||readOnly
-  const cliDisabled=readOnly||Boolean(deployment.acceptanceOwner)
+  const cliDisabled=readOnly||Boolean(deployment.acceptanceOwner)||deployment.walletOnly
   $('payment-cli').hidden=cliDisabled
   $('payment-cli').disabled=cliDisabled
   $('payment-wallet').disabled=readOnly
@@ -290,7 +290,7 @@ window.addEventListener('grant-wallet-state',e=>{if(busy||!ready||draft.action)r
 $('review-payment').onclick = paymentReview
 $('payment-cancel').onclick = () => $('payment-review').close()
 $('payment-cli').onclick = () => {
-  try { assertSigningEnabled(); if(deployment.acceptanceOwner||deployment.walletQA)throw Error('Sign with Adena.');stage(reviewed) } catch (error) { $('payment-review').close(); notice(error.message) }
+  try { assertSigningEnabled(); if(deployment.acceptanceOwner||deployment.walletQA||deployment.walletOnly)throw Error('Sign with Adena.');stage(reviewed) } catch (error) { $('payment-review').close(); notice(error.message) }
 }
 function assertCurrent(){
   if(JSON.stringify(saved())!==JSON.stringify(draft))throw Error('This invoice workspace changed in another tab. Reopen the transaction review.')

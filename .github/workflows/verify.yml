@@ -2,7 +2,7 @@ name: Verify Grant Rooms
 on:
   pull_request:
   push:
-    branches: [main, product-hardening, release-gates-v2, v2-release-readiness, v2-readonly-preview, v2-wallet-qa, v2-release-candidate]
+    branches: [main, product-hardening, release-gates-v2, v2-release-readiness, v2-readonly-preview, v2-wallet-qa, v2-release-candidate, v2-public-release]
 permissions:
   contents: read
 jobs:

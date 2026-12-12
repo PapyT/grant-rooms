@@ -178,7 +178,7 @@ export async function walletAccount() {
 }
 
 export function assertSigningEnabled() {
-  if(deployment.signingEnabled===false)throw Error('This V2 preview is read-only. Signing is disabled until the public acceptance gates pass.')
+  if(deployment.signingEnabled===false)throw Error('This deployment is read-only.')
 }
 export async function prepareSigning() {
   assertSigningEnabled()
@@ -236,7 +236,7 @@ export function validateWalletIntent(action,config=deployment){
 export async function signOnyx(action,{onStatus=()=>{},beforeRequest=()=>{}}={}) {
   assertSigningEnabled()
   validateWalletIntent(action)
-  if(deployment.walletQA && ((action.pkg||realm)!==realm || action.func!=='CreateProgramOnce' || action.send || !action.args[0].startsWith('Adena QA')))throw Error('Wallet QA permits only a new program named Adena QA... with no attached funds.')
+  if(deployment.walletQA && ((action.pkg||realm)!==realm || action.func!=='CreateProgramOnce' || action.send || !action.args[0].startsWith('Adena QA')))throw Error('This deployment permits only its designated program creation workflow.')
   onStatus('Checking network and wallet…')
   const scope=deployment.acceptanceOwner?import('./discovery.mjs').then(({readProgram,readRoom,readInvoice})=>assertAcceptanceScope(action,deployment,{readProgram,readRoom,readInvoice})):Promise.resolve()
   const [verifiedRPC]=await Promise.all([rpcClient.select(true),scope])
@@ -249,9 +249,9 @@ export async function signOnyx(action,{onStatus=()=>{},beforeRequest=()=>{}}={})
 }
 
 export function cliCommand(action) {
-  if(deployment.signingEnabled===false)return 'Read-only preview: signing is disabled.'
-  if(deployment.walletQA)return 'Wallet QA: use the Adena extension only.'
-  if(deployment.acceptanceOwner)return 'Sign with Adena.'
+  if(deployment.signingEnabled===false)return 'Read-only access: signing is disabled.'
+  if(deployment.walletQA)return 'Sign with Adena.'
+  if(deployment.acceptanceOwner||deployment.walletOnly)return 'Sign with Adena.'
   const quote = value => "'" + value.replaceAll("'", "'\\''") + "'"
   const args = action.args.map(value => ' -args ' + quote(value)).join('')
   const send = action.send ? ' -send ' + quote(action.send) : ''

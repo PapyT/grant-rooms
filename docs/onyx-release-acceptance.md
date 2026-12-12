@@ -31,3 +31,9 @@ Record the signer role, exact transaction hash, committed height, expected state
 Use disposable Onyx accounts only. Test with small amounts, inspect the terms and fees in Adena, and confirm each result independently. Public case study records must not be modified.
 
 After acceptance: remove acceptanceOwner/acceptancePrograms from the release manifest, preserve all transaction validation and wallet locks, retain a discreet Onyx testnet warning, rerun regressions, review the final PR, and publish to the primary domain. Do not describe Onyx test GNOT as real assets.
+
+## Public release configuration
+
+The public release branch uses the same V2 realm addresses, request validation, receipt verification, and browser signing coordination, with the acceptance-account allowlist removed. Its interface shows the Onyx testnet network indicator rather than a development banner. The campus scenario is a documented on-chain testnet case study, not a claimed external customer deployment.
+
+The production domain is not to be switched until the real Adena acceptance gates above pass. Automated UI checks, client tests and earlier CLI settlements are distinct from actual extension-signed acceptance. Publish the tested public-release commit without regenerating a different deployment manifest.

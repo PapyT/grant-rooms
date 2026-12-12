@@ -33,8 +33,8 @@ test('transaction hashes and shell quoting',()=>{
  const h=txHash('ab'.repeat(32));assert.equal(h.length,44)
  assert.equal(txHash(h),h);assert.throws(()=>txHash('bad'))
  if(deployment.signingEnabled===false)assert.match(cliCommand({}),/Read-only/)
- else if(deployment.walletQA)assert.match(cliCommand({}),/Wallet QA/)
- else if(deployment.acceptanceOwner)assert.match(cliCommand({}),/Sign with Adena/)
+ else if(deployment.walletQA)assert.match(cliCommand({}),/Sign with Adena/)
+ else if(deployment.acceptanceOwner||deployment.walletOnly)assert.match(cliCommand({}),/Sign with Adena/)
  else assert.ok(cliCommand({func:'CreateProgram',owner:good,send:'',args:["a'b","campus"]}).includes("'a'\\''b'"))
 })
 
@@ -194,4 +194,33 @@ test('wallet intent validation rejects altered destinations, request keys and at
  assert.throws(()=>validateWalletIntent({...fund,args:['2:100000,2:200000',key]},config))
  assert.throws(()=>validateWalletIntent({func:'PayInvoice',owner:good,send:'1ugnot',args:['1','2']},config))
  assert.doesNotThrow(()=>validateWalletIntent({func:'SetApprovalThreshold',owner:good,send:'',args:['2','0']},config))
+})
+
+test('public wallet request envelope preserves reviewed arguments for funding, invoices and governance',async()=>{
+ const {buildContractRequest}=await import('../docs/adena.mjs')
+ const {validateWalletIntent}=await import('../docs/onyx-workspace.mjs')
+ const config={realm:'rooms',vendor:'invoices',requestKeys:true,batches:true,lifecycle:true}
+ const key='request-key-000001'
+ const actions=[
+  {func:'CreateProgramOnce',kind:'CreateProgram',args:['Community Grants','campus',key],requestKey:key,send:''},
+  {func:'AddRoomOnce',kind:'AddRoom',args:['2','Research','Research team',good,'2000000',key],requestKey:key,send:''},
+  {func:'FundRoomOnce',kind:'FundRoom',args:['4',key],requestKey:key,send:'1000000ugnot'},
+  {func:'IssueInvoiceOnce',kind:'IssueInvoice',pkg:'invoices',args:[good,'500000','INV-100',key],requestKey:key,send:''},
+  {func:'PayInvoice',args:['4','3'],send:''},
+  {func:'VoidInvoice',pkg:'invoices',args:['3'],send:''},
+  {func:'SetApprovalThreshold',args:['4','100000'],send:''},
+  {func:'ApproveInvoice',args:['4','3'],send:''},
+  {func:'ProposeManager',args:['4',good],send:''},
+  {func:'AcceptManager',args:['4'],send:''},
+  {func:'RequestRoomClose',args:['4'],send:''},
+  {func:'ApproveRoomClose',args:['4'],send:''},
+  {func:'CloseRoom',args:['4'],send:''}
+ ]
+ for(const raw of actions){
+  const action={...raw,owner:good}
+  validateWalletIntent(action,config)
+  const request=buildContractRequest(action,config.realm,'onyx-1','https://rpc.example')
+  assert.deepEqual(request.networkInfo,{chainId:'onyx-1',rpcUrl:'https://rpc.example'})
+  assert.deepEqual(request.messages,[{type:'/vm.m_call',value:{caller:good,send:raw.send,pkg_path:raw.pkg||config.realm,func:raw.func,args:raw.args,max_deposit:'1000000ugnot'}}])
+ }
 })

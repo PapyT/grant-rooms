@@ -107,10 +107,9 @@ function render() {
   const wallet=getWalletSnapshot(); updateOwnerAction(wallet)
   $('workspace-title').textContent=draft.programId?draft.programName:'Create a program'
   $('workspace-context').textContent=draft.programId?'Program #'+draft.programId:'New program'
-  const qa=Boolean(deployment.walletQA),roomReadOnly=qa||deployment.signingEnabled===false,cliDisabled=qa||Boolean(deployment.acceptanceOwner)||deployment.signingEnabled===false
+  const qa=Boolean(deployment.walletQA),roomReadOnly=qa||deployment.signingEnabled===false,cliDisabled=qa||Boolean(deployment.acceptanceOwner)||deployment.walletOnly||deployment.signingEnabled===false
   $('room-release-note').hidden=!roomReadOnly
-  $('qa-name-help').hidden=!qa||Boolean(draft.programId)
-  $('room-release-note').textContent=qa?'Room creation and funding are not enabled in this wallet preview.':'Room creation and funding are unavailable in this read-only preview.'
+  $('room-release-note').textContent='Room creation and funding are unavailable with this access level.'
   $('room-advanced').hidden=roomReadOnly
   $('add-one').hidden=roomReadOnly
   $('add-one').disabled=locked||roomReadOnly
@@ -291,10 +290,10 @@ async function refresh(rooms = draft.rooms.filter(room => room.id)) {
   change(() => results.forEach((result, index) => {
     if (result.status === 'fulfilled') Object.assign(rooms[index], {
       funded: result.value.funded, available: result.value.available,
-    })
+    });else rooms[index].available=null
   }))
   if (results.some(result => result.status === 'rejected')) {
-    say('Some balances could not be refreshed. Use the public room link or try again.')
+    say('Some balances are temporarily unavailable. Refresh to try again.')
   }
 }
 
@@ -344,7 +343,7 @@ async function restoreProgram(id) {
   }
   change(()=>{draft={...blank(),programId:program.id,programName:program.name,owner:program.owner,template:program.template,rooms}})
   history.replaceState(null,'',location.pathname)
-  say('Program restored from Onyx. Only its owner can sign new funding or room actions.')
+  say('')
 }
 $('restore-program').onsubmit=e=>{e.preventDefault();const id=e.currentTarget.elements.program.value;process(()=>restoreProgram(id))}
 $('new-program').onclick=()=>process(async()=>{if(archiveDraft()){change(()=>{draft=blank()});history.replaceState(null,'',location.pathname);say('New program draft ready.')}})
@@ -375,7 +374,7 @@ $('add-one').onclick = () => addRooms(1)
 $('refresh').onclick = () => process(() => refresh())
 $('program-action').onclick = () => review('CreateProgram')
 $('cancel').onclick = () => $('review').close()
-$('sign-cli').onclick = () => { try { assertSigningEnabled(); if(deployment.walletQA||deployment.acceptanceOwner)throw Error('Sign with Adena.'); stage(reviewed) } catch (error) { $('review').close(); fail(error) } }
+$('sign-cli').onclick = () => { try { assertSigningEnabled(); if(deployment.walletQA||deployment.acceptanceOwner||deployment.walletOnly)throw Error('Sign with Adena.'); stage(reviewed) } catch (error) { $('review').close(); fail(error) } }
 $('connect').onclick = () => process(async () => {
   const account=await connectWallet()
   if(account.state!=='connected')throw Error(account.message)
@@ -385,7 +384,7 @@ $('connect').onclick = () => process(async () => {
   say('')
 })
 async function signReviewed(action) {
-  if(deployment.walletQA&&(action.func!=='CreateProgramOnce'||!action.args[0].startsWith('Adena QA')||action.send))throw Error('Use a fresh program named Adena QA... for this test.')
+  if(deployment.walletQA&&(action.func!=='CreateProgramOnce'||!action.args[0].startsWith('Adena QA')||action.send))throw Error('This deployment permits only its designated program creation workflow.')
   const current=load()
   if(JSON.stringify(current)!==JSON.stringify(draft))throw Error('Workspace changed in another tab. Reload this tab before signing.')
   const retry=Boolean(draft.pending)
@@ -394,7 +393,7 @@ async function signReviewed(action) {
     say('Checking transaction status...',true)
     const existing=await recoverAction(action)
     if(existing)return applyConfirmed(existing,'')
-    if(action.hash)throw Error('This request already has a transaction hash. Verify it instead of signing again.')
+    if(action.hash&&!action.rejected)throw Error('Verify the existing transaction instead of signing again.')
   }
   say('Preparing transaction...',retry)
   const response=await signOnyx(action,{beforeRequest:()=>{

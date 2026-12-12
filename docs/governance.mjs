@@ -28,7 +28,7 @@ const key='grant-rooms/governance/'+deployment.version
 let pending=null,reviewed=null,busy=false,ready=true
 const notice=s=>{$('notice').textContent=s}
 const readOnly=deployment.signingEnabled===false||deployment.walletQA
-const cliDisabled=readOnly||Boolean(deployment.acceptanceOwner)
+const cliDisabled=readOnly||Boolean(deployment.acceptanceOwner)||deployment.walletOnly
 function stored(){return JSON.parse(localStorage.getItem(key)||'null')}
 function assertCurrent(){if(JSON.stringify(stored())!==JSON.stringify(pending))throw Error('A transaction changed in another tab. Reload before continuing.')}
 function save(value){localStorage.setItem(key,JSON.stringify(value));pending=value;render()}

@@ -160,7 +160,8 @@ with tempfile.TemporaryDirectory(prefix='grant-browser-') as profile:
         if '--release-candidate' in sys.argv:
             # Review-only tests in a disposable profile; no wallet signing or broadcasting.
             load('setup.html')
-            assert evaljs("document.querySelector('#qa-name-help').hidden")
+            assert evaljs("!document.querySelector('#qa-name-help') || document.querySelector('#qa-name-help').hidden")
+            assert evaljs("!!document.querySelector('.network-indicator') && !document.querySelector('.network-access-note')")
             assert evaljs("!document.querySelector('#add-one').hidden")
             assert evaljs("document.querySelector('#sign-cli').hidden")
             evaljs("(()=>{const f=document.querySelector('#workspace-form');for(const [k,v] of Object.entries({programName:'Community Innovation Grants',template:'campus',owner:'g13c6w4ssnu7ja3jemkxq05ct7qfc96gfuqqfn9a'})){f.elements[k].value=v;f.elements[k].dispatchEvent(new Event('input'))}document.querySelector('#program-action').click()})()")
@@ -201,7 +202,7 @@ with tempfile.TemporaryDirectory(prefix='grant-browser-') as profile:
             until("document.querySelector('#notice').textContent.includes('Onyx network unavailable')",20)
             assert evaljs("document.querySelector('#program-view').hidden")
             assert evaljs("document.querySelector('#export').disabled")
-            assert evaljs("!!document.querySelector('.release-preview-banner')")
+            assert evaljs("!!document.querySelector('.network-access-note')")
             evaljs("document.querySelector('.rpc-health-control').click()")
             until("document.querySelector('.rpc-health-status').dataset.state==='error'",20)
             load('governance.html')

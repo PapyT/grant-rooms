@@ -217,3 +217,8 @@ dialog dd:last-child {margin-bottom:0}
 .empty-state:has(.empty-symbol[hidden]) {padding:1.5rem 1rem}
 .settings-menu summary:focus-visible,.quiet-details summary:focus-visible {outline:3px solid var(--focus);outline-offset:3px}
 @media(max-width:480px){.wallet-identity{flex:1 1 0}.wallet-actions{flex:0 1 auto;max-width:100%}.wallet-strip[data-state="connected"] .wallet-identity{flex:1 1 100%}.wallet-strip[data-state="connected"] .wallet-actions{flex:1 1 100%}}
+
+.network-indicator{display:inline-flex;align-items:center;gap:.4rem;flex:none;border:1px solid var(--line);border-radius:999px;padding:.35rem .65rem;color:var(--muted);font-size:.72rem;font-weight:650;white-space:nowrap;background:var(--surface)}
+.network-indicator::before{content:"";width:.42rem;height:.42rem;border-radius:50%;background:var(--brand)}
+.network-access-note{margin:0;padding:.45rem 1rem;background:var(--subtle);border-bottom:1px solid var(--line);color:var(--muted);font-size:.75rem;text-align:center}
+@media(max-width:480px){.network-indicator{font-size:.68rem;padding:.28rem .45rem}.masthead-inner .network-indicator{margin-left:auto}.masthead-inner .settings-menu{margin-left:0}}
