@@ -21,7 +21,7 @@ export function describeAccount(response,chainId=deployment.chainId) {
   const coins=typeof a.coins==='string'?a.coins:null
   const native=coins===''?'0':coins?.split(',').map(x=>x.trim()).find(x=>/^\d+ugnot$/.test(x))?.slice(0,-5)??null
   return {state:a.chainId===chainId?'connected':'wrong-network',address:a.address,chainId:a.chainId,native,
-    message:a.chainId===chainId?'Connected to Onyx':'Switch Adena to '+chainId+' before signing.'}
+    message:a.chainId===chainId?'Wallet connected':'Switch Adena to '+(chainId==='gnoland-1'?'Mainnet':chainId==='onyx-1'?'Onyx testnet':chainId)+' to continue.'}
 }
 let snapshot={state:'checking',message:'Waiting for Adena to initialize...'}
 let activeRead=null

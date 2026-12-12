@@ -222,3 +222,8 @@ dialog dd:last-child {margin-bottom:0}
 .network-indicator::before{content:"";width:.42rem;height:.42rem;border-radius:50%;background:var(--brand)}
 .network-access-note{margin:0;padding:.45rem 1rem;background:var(--subtle);border-bottom:1px solid var(--line);color:var(--muted);font-size:.75rem;text-align:center}
 @media(max-width:480px){.network-indicator{font-size:.68rem;padding:.28rem .45rem}.masthead-inner .network-indicator{margin-left:auto}.masthead-inner .settings-menu{margin-left:0}}
+
+.network-indicator select{font:inherit;color:var(--ink);background:transparent;border:0;padding:0 .3rem;min-height:28px;width:auto;cursor:pointer;box-shadow:none}
+.network-indicator:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+.mainnet-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:1rem;align-items:start}
+@media(max-width:760px){.mainnet-grid{grid-template-columns:1fr}}

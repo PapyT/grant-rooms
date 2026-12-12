@@ -224,3 +224,21 @@ test('public wallet request envelope preserves reviewed arguments for funding, i
   assert.deepEqual(request.messages,[{type:'/vm.m_call',value:{caller:good,send:raw.send,pkg_path:raw.pkg||config.realm,func:raw.func,args:raw.args,max_deposit:'1000000ugnot'}}])
  }
 })
+
+test('mainnet configuration is isolated and does not permit transactions',async()=>{
+ const {mainnetDeployment:m,onyxDeployment:o}=await import('../docs/deployment.mjs')
+ const {describeAccount}=await import('../docs/adena.mjs')
+ const {createRpcClient}=await import('../docs/rpc-health.mjs')
+ assert.equal(m.chainId,'gnoland-1');assert.equal(m.rpc,'https://rpc.gno.land:443')
+ assert.equal(m.signingEnabled,false);assert.equal(m.realm,'');assert.equal(m.vendor,'');assert.equal(m.ledgerWeb,'')
+ assert.notEqual(m.version,o.version);assert.notEqual(m.rpc,o.rpc);assert.equal(o.chainId,'onyx-1')
+ const wallet={code:0,data:{address:good,chainId:'onyx-1',coins:'123ugnot'}}
+ assert.equal(describeAccount(wallet,m.chainId).state,'wrong-network')
+ assert.equal(describeAccount({...wallet,data:{...wallet.data,chainId:'gnoland-1'}},m.chainId).state,'connected')
+ const time=Date.now()
+ const response=network=>({ok:true,json:async()=>({result:{node_info:{network},sync_info:{latest_block_height:'2226582',latest_block_time:new Date(time).toISOString(),catching_up:false}}})})
+ const wrong=createRpcClient(m,{now:()=>time,fetcher:async()=>response('onyx-1')})
+ await assert.rejects(wrong.select(),/network unavailable/)
+ const valid=createRpcClient(m,{now:()=>time,fetcher:async()=>response('gnoland-1')})
+ assert.equal(await valid.select(),m.rpc)
+})

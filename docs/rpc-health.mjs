@@ -9,7 +9,7 @@ export function createRpcClient(config, {fetcher=globalThis.fetch, now=()=>Date.
  const checking=new Map()
  let highest=BigInt(config.minimumHeight||0)
  let preferred=config.rpc
- const publicChain=config.chainId==='onyx-1'
+ const publicChain=['onyx-1','gnoland-1'].includes(config.chainId)
  const fail=msg=>new Error(msg)
  async function raw(url){
   let response

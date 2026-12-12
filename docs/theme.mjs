@@ -1,3 +1,4 @@
+import {mountNetworkSelector,isMainnet} from './network.mjs'
 import {deployment} from './deployment.mjs'
 import {rpcClient} from './rpc-health.mjs'
 import {mountWallet} from './wallet-ui.mjs'
@@ -21,8 +22,8 @@ window.addEventListener('storage', event => {
 function mount() {
   const header = document.querySelector('.masthead-inner, .nav-inner')
   if (!header) return
-  const environment=document.createElement('span');environment.className='network-indicator';environment.textContent=deployment.chainId==='onyx-1'?'Onyx testnet':'Local network';environment.title=deployment.chainId==='onyx-1'?'Transactions use test GNOT, which has no monetary value.':'Local blockchain network';header.append(environment)
-  if(deployment.signingEnabled===false||deployment.walletQA||deployment.acceptanceOwner){const limitation=document.createElement('p');limitation.className='network-access-note';limitation.textContent=deployment.signingEnabled===false?'Read-only access on this network.':deployment.walletQA?'Only program creation is available on this deployment.':'Transaction access is limited to authorized acceptance programs.';(header.closest('header')||header).after(limitation)}
+  mountNetworkSelector(header)
+  if(!isMainnet&&(deployment.signingEnabled===false||deployment.walletQA||deployment.acceptanceOwner)){const limitation=document.createElement('p');limitation.className='network-access-note';limitation.textContent=deployment.signingEnabled===false?'Read-only access on this network.':deployment.walletQA?'Only program creation is available on this deployment.':'Transaction access is limited to authorized acceptance programs.';(header.closest('header')||header).after(limitation)}
   if(header.closest('.masthead'))mountWallet(header.closest('header')||header)
   const label = document.createElement('label')
   label.className = 'theme-control'

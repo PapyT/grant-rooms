@@ -186,6 +186,28 @@ with tempfile.TemporaryDirectory(prefix='grant-browser-') as profile:
             assert evaljs("document.querySelector('#extra-label').textContent.includes('Threshold')")
             assert evaljs("!document.querySelector('#extra-label').hidden")
             print('PASS invoice and all sixteen governance controls visible, contextual inputs and Adena-only signing',flush=True)
+        if '--network-switch' in sys.argv:
+            # No extension, no signatures, no broadcast. Check actual navigation and isolation.
+            for width in [320,375,768,1440]:
+                call('Emulation.setDeviceMetricsOverride',{'width':width,'height':900,'deviceScaleFactor':1,'mobile':width<600})
+                load('setup.html')
+                assert evaljs("document.querySelector('#network-select').value==='onyx'")
+                evaljs("document.querySelector('#network-select').value='mainnet';document.querySelector('#network-select').dispatchEvent(new Event('change'))")
+                until("location.pathname.endsWith('/mainnet.html') && document.readyState==='complete' && !!document.querySelector('#network-select')")
+                assert evaljs("document.querySelector('#network-select').value==='mainnet'")
+                assert evaljs("document.documentElement.scrollWidth<=innerWidth+2")
+                assert evaljs("!document.querySelector('#workspace-form') && !document.querySelector('#sign-wallet') && !document.querySelector('#invoice-card')")
+                assert evaljs("(async()=>{const {deployment:d}=await import('./deployment.mjs');return d.chainId==='gnoland-1' && !d.signingEnabled && !d.realm && !d.vendor && !d.ledgerWeb})()")
+                assert evaljs("(async()=>{try{(await import('./onyx-workspace.mjs')).assertSigningEnabled();return false}catch(e){return /read-only/.test(e.message)}})()")
+                for theme in ['dark','light']:
+                    evaljs("document.querySelector('#theme-select').value='"+theme+"';document.querySelector('#theme-select').dispatchEvent(new Event('change'))")
+                    until("document.documentElement.dataset.theme==='"+theme+"'")
+                    assert evaljs("document.documentElement.scrollWidth<=innerWidth+2")
+                evaljs("document.querySelector('#network-select').value='onyx';document.querySelector('#network-select').dispatchEvent(new Event('change'))")
+                until("location.pathname.endsWith('/setup.html') && document.readyState==='complete' && !!document.querySelector('#network-select')")
+                assert evaljs("document.querySelector('#network-select').value==='onyx'")
+                assert evaljs("(async()=>{const {deployment:d}=await import('./deployment.mjs');return d.chainId==='onyx-1' && d.signingEnabled && !!d.realm})()")
+            print('PASS network selector round trips, mainnet signing lock, isolated deployment config and 8 mainnet theme/viewport layouts',flush=True)
         if '--premium-offline' in sys.argv:
             # Deliberately simulate RPC failure in this disposable browser only.
             call('Page.addScriptToEvaluateOnNewDocument',{'source':"window.fetch=async()=>{throw Error('Simulated RPC outage')};"})
